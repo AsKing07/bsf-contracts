@@ -1,0 +1,15 @@
+# Configuration du linter OpenAPI (Redocly CLI) pour les contrats de ce dépôt.
+# Lancer : npx @redocly/cli lint auth/openapi.yaml
+extends:
+  - recommended
+rules:
+  # Les adresses localhost sont voulues : développement local et serveur bouchon.
+  no-server-example.com: off
+  # Les jetons d'exemple (valide, expiré) sont fournis pour tester une vérification ;
+  # ils ne correspondent à aucune réponse précise.
+  no-unused-components: off
+  # Normes OIDC : /oauth2/authorize ne répond que par une redirection (302).
+  operation-2xx-response: warn
+  # Routes publiques sans erreur client possible (découverte, JWKS) et réinitialisation
+  # qui répond toujours 204 pour ne pas révéler l'existence d'un compte.
+  operation-4xx-response: warn
