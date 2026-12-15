@@ -432,7 +432,12 @@ paths:
       tags: [Compte]
       operationId: changePassword
       summary: Changer son mot de passe (BSF-10)
-      description: L'ancien mot de passe est exigé. Le changement invalide les jetons émis avant lui.
+      description: |
+        L'ancien mot de passe est exigé. Les jetons émis **avant** le changement sont ensuite refusés
+        par l'API de `bsf-auth`. Un autre produit, qui vérifie les jetons hors ligne (JWKS), ne voit pas ce
+        changement : il les accepte jusqu'à leur expiration (durée de vie : ADR-003).
+        Erreurs 400 : `MOT_DE_PASSE_INCORRECT` (ancien faux), `MOT_DE_PASSE_NON_CONFORME` (politique non
+        respectée, ou nouveau identique à l'ancien), `REQUETE_INVALIDE` (corps illisible).
       requestBody:
         required: true
         content:
