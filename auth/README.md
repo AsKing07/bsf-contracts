@@ -31,6 +31,32 @@ Le bouchon renvoie les exemples du contrat sur `http://localhost:4010`. Pour obt
 
 Le JWKS du bouchon publie une **clé d'exemple** qui vérifie les jetons d'exemple (`/oauth2/token`, `components.examples.jetonAcces`) : votre code de vérification peut être testé de bout en bout, sans notre service. Le jeton `jetonExpire` doit être refusé. **Cette clé n'est jamais utilisée par `bsf-auth`** ; sa clé privée n'existe plus.
 
+### Tester à la main
+
+- **Dans un navigateur**, seules `/.well-known/openid-configuration` et `/.well-known/jwks.json` répondent : ce sont les seules routes publiques.
+- **`/oauth2/authorize`** redirige vers `http://localhost:4201/callback?code=…&state=…`. Si rien n'écoute sur le port 4201, le navigateur affiche « connexion refusée » : c'est normal, la redirection a bien eu lieu. Dans le Passeport, c'est votre page `/callback` qui reçoit le `code`.
+- **Les routes `/api/v1/...`** répondent **401** sans en-tête `Authorization` : c'est le contrat. Obtenez d'abord un jeton, puis envoyez-le :
+
+```powershell
+$B = "http://127.0.0.1:4010"
+$t = (Invoke-RestMethod -Method Post "$B/oauth2/token" -Body @{
+  grant_type = "authorization_code"; code = "exemple-code-autorisation"
+  redirect_uri = "http://localhost:4201/callback"; client_id = "passeport-dev"
+  code_verifier = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk" }).access_token
+$h = @{ Authorization = "Bearer $t" }
+Invoke-RestMethod "$B/api/v1/users/0b6f1c2a-4d3e-4f5a-8b6c-7d8e9f0a1b2c" -Headers $h
+```
+
+```bash
+B=http://127.0.0.1:4010
+T=$(curl -s -X POST $B/oauth2/token -d grant_type=authorization_code -d code=exemple-code-autorisation \
+  -d redirect_uri=http://localhost:4201/callback -d client_id=passeport-dev \
+  -d code_verifier=dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk | sed 's/.*"access_token":"\([^"]*\)".*/\1/')
+curl -s -H "Authorization: Bearer $T" $B/api/v1/users/0b6f1c2a-4d3e-4f5a-8b6c-7d8e9f0a1b2c
+```
+
+Le bouchon vérifie seulement la **présence** de l'en-tête, pas la signature du jeton : c'est à votre code de la vérifier avec le JWKS.
+
 Le bouchon ne contrôle **pas** les droits : il ne distingue pas un référent M2I d'un référent MAALSI. Les cas 401 et 403 se simulent avec `Prefer: code=…`.
 
 ## Données
