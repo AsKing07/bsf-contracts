@@ -922,7 +922,13 @@ components:
         access_token: { type: string, description: JWT RS256 — à envoyer aux API. }
         id_token: { type: string, description: "JWT RS256 — identité, pour l'affichage." }
         token_type: { type: string, const: Bearer }
-        expires_in: { type: integer, description: Durée de vie en secondes (ADR-003). }
+        expires_in:
+          type: integer
+          description: |
+            Durée de vie du jeton d'accès, en secondes. **Aujourd'hui 300 (5 minutes)** : valeur par défaut
+            du framework, mesurée sur `bsf-auth` le 17/12/2026, à fixer dans ADR-003. L'`id_token` vit
+            1 800 s ; aucun jeton de renouvellement n'est émis. À l'expiration, relancer `/oauth2/authorize` :
+            tant que la session de `bsf-auth` est ouverte, aucun mot de passe n'est redemandé.
         scope: { type: string }
 
   examples:
@@ -953,7 +959,7 @@ components:
         access_token: eyJhbGciOiJSUzI1NiIsImtpZCI6ImV4ZW1wbGUtMjAyNi0xMiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJodHRwOi8vbG9jYWxob3N0OjkwMDAiLCJzdWIiOiIwYjZmMWMyYS00ZDNlLTRmNWEtOGI2Yy03ZDhlOWYwYTFiMmMiLCJlbWFpbCI6ImFsaWNlLm1hcnRpbkBleGVtcGxlLnRlc3QiLCJyb2xlcyI6WyJBTFRFUk5BTlQiXSwiYXVkIjoicGFzc2Vwb3J0LWRldiIsInNjb3BlIjoib3BlbmlkIHByb2ZpbGUgZW1haWwiLCJpYXQiOjE3OTczMjUyMDAsIm5iZiI6MTc5NzMyNTIwMCwiZXhwIjoxODE0Mzk5OTk5LCJqdGkiOiI1YzFkOWUwYS0zYjJmLTRhNmMtOWQ4ZS03ZjZhNWI0YzNkMmUifQ.fLRNJJ98xYPOaLwKlPREl13kOoJ994i_MZcXfqrEPgkHjqgMM3Jd3t_DLp9mJSL87yfyb6UnhipLHm3CZO5Mx6iLhAMXKuZ144FIEOha10EgnEvMJf935tZFOxH11YnymOt3bVkpShcnsqESYk8-TXLg5YbIJbcuhcU6obpbg2trUSPXNeLUjcERMCVusoZ8V8hvDwr3CJD2o2nzcziXU5O0FSKkjoAQGf_x7aMOl1KpyTwHjBCrq7CQezMaE4CPkmsIdyVsvAtL-ZIwdLFdtq0uhk1fC_7zBLBMwYzS7liDkKeRBSqBsKYXUf1skMDm47eCuVoZEMqKT7WqWJFnrg
         id_token: eyJhbGciOiJSUzI1NiIsImtpZCI6ImV4ZW1wbGUtMjAyNi0xMiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJodHRwOi8vbG9jYWxob3N0OjkwMDAiLCJzdWIiOiIwYjZmMWMyYS00ZDNlLTRmNWEtOGI2Yy03ZDhlOWYwYTFiMmMiLCJlbWFpbCI6ImFsaWNlLm1hcnRpbkBleGVtcGxlLnRlc3QiLCJyb2xlcyI6WyJBTFRFUk5BTlQiXSwiYXVkIjoicGFzc2Vwb3J0LWRldiIsImlhdCI6MTc5NzMyNTIwMCwiZXhwIjoxODE0Mzk5OTk5LCJhdXRoX3RpbWUiOjE3OTczMjUyMDAsInNpZCI6ImV4ZW1wbGUtc2Vzc2lvbiJ9.UVkzYDt_JeItW1lJ9jEaa6u9ZuSQb0k4znLZYg5AlxfBLo2KgdNcB1FbfWbpb1Z0khjOB23Csl3W5nPzXcaDH6P8Y0ccmEbpiQ4aZJqspYWWK7xbkYtMJZW3VUam95LhxwICMHDmcQD4WRY4TzneUfHkUpZJgIej8_4C-YS1IvAolHT4QaYUSrBlNL0NMxeQr6BKJXNqWvMw97MdVtqvtfL2cOqqxJcnd9PzzSe4bXAAPK9ZgtNwqZoBMfwaeljDbU6latHSQ5LS740dRuyTBOQTqjZF3erh80D3pr0HQn3vy6IjgdCXgt9Pc3Jbqeuc4-h8NL25B0IZR09kRTcj0w
         token_type: Bearer
-        expires_in: 1800
+        expires_in: 300
         scope: openid profile email
     profilAlice:
       value:
