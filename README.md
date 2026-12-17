@@ -2,7 +2,7 @@
 
 Dépôt commun des **contrats d'API** (fichiers OpenAPI) des produits du programme B-School Factory. Il sert à se coordonner entre les quatre groupes : quand un groupe change un champ, il ouvre une pull request et les autres la voient.
 
-> **État : amorçage.** Le dépôt est créé (ticket BSF-43). Aucun contrat n'est encore publié.
+> **État :** premier contrat proposé — `auth/openapi.yaml` (BSF-11), en relecture. Les autres dossiers sont vides.
 
 **Pas de code. Pas de CI. Aucun secret** : ce dépôt est le plus largement lisible, rien de sensible n'y entre.
 
@@ -19,11 +19,18 @@ Un fichier OpenAPI par produit, nommé `openapi.yaml`, dans son dossier.
 
 ## Conventions communes (proposées, à valider entre les groupes)
 
-- API REST en JSON, décrite en OpenAPI 3.x, **versionnée** dans le chemin (`/v1/...`).
+- API REST en JSON, décrite en **OpenAPI 3.1**, **versionnée** dans le chemin (`/api/v1/...`).
 - Identifiants : **UUID v4**.
 - Dates et heures : **ISO 8601 en UTC**.
 - Format d'erreur uniforme, pagination, filtrage et tri documentés dans chaque contrat.
-- On référence une compétence par son **identifiant**, jamais par un libellé copié.
+- On référence une compétence par son **code** dans le Référentiel (`SPRING_BOOT`), jamais par un libellé copié.
+
+## Vérifier un contrat
+
+```bash
+npx @redocly/cli lint auth/openapi.yaml            # linter (configuration : redocly.yaml)
+npx @stoplight/prism-cli mock auth/openapi.yaml -p 4010   # serveur bouchon servant les exemples
+```
 
 ## Proposer un changement
 
