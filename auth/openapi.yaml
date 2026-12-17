@@ -43,6 +43,7 @@ info:
     | `sub` | **UUID v4** de l'utilisateur, jamais réaffecté, jamais l'identifiant de connexion (RG-23). Clé de jointure entre les trois produits | ✓ | ✓ |
     | `email` | adresse de l'utilisateur | ✓ | ✓ |
     | `roles` | tableau de codes **sans préfixe** `ROLE_` (voir §3) | ✓ | ✓ |
+    | `given_name`, `family_name` | prénom et nom, avec la portée `profile` — pour l'affichage | — | ✓ |
     | `aud` | `client_id` du produit qui a demandé le jeton — **présent, non vérifié** (D-042) | ✓ | ✓ |
     | `iat`, `exp` | standards (secondes depuis l'époque) ; durée de vie : ADR-003 (BSF-54) | ✓ | ✓ |
 
