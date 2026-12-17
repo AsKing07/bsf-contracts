@@ -401,8 +401,13 @@ paths:
     get:
       tags: [Annuaire]
       operationId: listProgramReferents
-      summary: Référents actifs d'une formation (D-080)
+      summary: Référents actifs d'une formation et responsable pédagogique (D-080, D-093)
       description: |
+        Les personnes à prévenir pour une formation : ses **référents actifs** (`REFERENT_M2I` ou
+        `REFERENT_MAALSI`) **et la responsable pédagogique** (`RESPONSABLE_PEDAGOGIQUE`), qui suit les deux
+        formations. Chaque personne n'apparaît qu'une fois ; `roles` dit pourquoi elle est dans la liste,
+        et peut contenir les deux codes si elle cumule les rôles (D-052).
+
         | Appelant | Accès |
         |---|---|
         | alternant **de cette formation** | ✅ |
@@ -415,12 +420,12 @@ paths:
           schema: { $ref: '#/components/schemas/ProgramCode' }
       responses:
         '200':
-          description: Profil minimal des référents actifs.
+          description: Profil minimal des référents actifs et de la responsable pédagogique, avec leurs rôles.
           content:
             application/json:
               schema:
                 type: array
-                items: { $ref: '#/components/schemas/UserSummary' }
+                items: { $ref: '#/components/schemas/ProgramContact' }
               examples:
                 referentsM2I: { $ref: '#/components/examples/referentsM2I' }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -741,6 +746,21 @@ components:
         lastName: { type: string }
         firstName: { type: string }
         email: { type: string, format: email }
+    ProgramContact:
+      description: Personne à prévenir pour une formation (référent ou responsable pédagogique).
+      allOf:
+        - $ref: '#/components/schemas/UserSummary'
+        - type: object
+          required: [roles]
+          properties:
+            roles:
+              type: array
+              minItems: 1
+              uniqueItems: true
+              description: Rôles qui expliquent sa présence dans la liste, et eux seuls.
+              items:
+                type: string
+                enum: [REFERENT_M2I, REFERENT_MAALSI, RESPONSABLE_PEDAGOGIQUE]
     UserProfile:
       allOf:
         - $ref: '#/components/schemas/UserSummary'
@@ -987,6 +1007,12 @@ components:
           lastName: Leroy
           firstName: David
           email: david.leroy@exemple.test
+          roles: [REFERENT_M2I]
+        - id: 5a1e6b7f-9c8d-4e0f-9a2b-2c3d4e5f6a7b
+          lastName: Moreau
+          firstName: Fanny
+          email: fanny.moreau@exemple.test
+          roles: [RESPONSABLE_PEDAGOGIQUE]
     adminAliceInvitee:
       value:
         id: 0b6f1c2a-4d3e-4f5a-8b6c-7d8e9f0a1b2c
