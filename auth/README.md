@@ -9,7 +9,7 @@ Fichier : [`openapi.yaml`](openapi.yaml) — OpenAPI 3.1 (D-086). Ticket : [BSF-
 | Partie | Routes |
 |---|---|
 | OIDC (normes, non versionnées) | `/.well-known/openid-configuration`, `/.well-known/jwks.json`, `/oauth2/authorize`, `/oauth2/token` |
-| Annuaire (lectures pour les autres produits) | `/api/v1/users/{id}`, `/api/v1/users/{id}/roles`, `/api/v1/users/{id}/tutor`, `/api/v1/users/{id}/apprentices`, `/api/v1/users?role=ALTERNANT&programCode=…`, `/api/v1/apprentices?q=…`, `/api/v1/programs/{programCode}/referents` |
+| Annuaire (lectures pour les autres produits) | `/api/v1/users/{id}`, `/api/v1/users/{id}/roles`, `/api/v1/users/{id}/tutor`, `/api/v1/users/{id}/apprentices`, `/api/v1/users?role=ALTERNANT&programCode=…`, `/api/v1/apprentices?q=…`, `/api/v1/entities`, `/api/v1/programs/{programCode}/referents` |
 | Compte | `/api/v1/me/password`, `/api/v1/password-reset`, `/api/v1/password-reset/confirm` |
 | Administration | `/api/v1/admin/users`, `/api/v1/admin/users/{id}` |
 
