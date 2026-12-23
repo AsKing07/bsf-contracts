@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: bsf-auth — identité, rôles et annuaire du programme B-School Factory
-  version: 1.1.0-draft
+  version: 1.2.0-draft
   summary: Fournisseur OpenID Connect commun au Portail, au Passeport et au Référentiel.
   contact:
     name: Squad Portail B-School Factory
@@ -90,7 +90,8 @@ info:
 
     ## 4. Conventions communes
 
-    - Identifiants : **UUID v4**. Exceptions : une formation s'identifie par son **code** (`M2I`, `MAALSI` — D-068).
+    - Identifiants : **UUID v4**. Exceptions : une formation s'identifie par son **code** (`M2I`, `MAALSI` — D-068),
+      et une entité aussi (`DIGITAL` — D-100).
     - Dates : **ISO 8601 en UTC** (`2026-12-15T09:00:00Z`).
     - Champs JSON en `camelCase` anglais (D-072) ; codes d'énumération en français (D-074).
     - Versionnement dans le chemin : `/api/v1/...` ; une rupture de contrat ouvre `/api/v2`.
@@ -366,7 +367,7 @@ paths:
         *(Élargissement possible plus tard sans rupture.)*
 
         `active` est dérivé de l'état du compte (`ACTIF`). `programCode` et `cohort` ne sont renseignés que
-        pour un alternant.
+        pour un alternant. `entityCode` peut l'être pour tout compte (D-100).
       parameters:
         - $ref: '#/components/parameters/userId'
       responses:
@@ -449,6 +450,29 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/entities:
+    get:
+      tags: [Annuaire]
+      operationId: listEntities
+      summary: Entités de l'entreprise (D-100)
+      description: |
+        Liste complète des entités (services ou directions), triée par libellé. Lisible par **tout utilisateur
+        connecté** : elle alimente le dépôt d'un sujet, la création d'un compte et le filtre du portefeuille.
+
+        Une entité `active: false` n'est plus proposée dans un formulaire, mais reste dans la liste : des comptes
+        et des sujets peuvent la porter. Aucune n'est supprimée. Les entités sont **fictives** (D-038).
+      responses:
+        '200':
+          description: Toutes les entités, actives ou non.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Entity' }
+              examples:
+                entites: { $ref: '#/components/examples/entites' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
 
   /api/v1/programs/{programCode}/referents:
     get:
@@ -607,7 +631,8 @@ paths:
       description: |
         **Aucun mot de passe en entrée** : l'utilisateur le choisit par le lien d'invitation. Réservé à
         `ADMINISTRATEUR`. `programCode` est **obligatoire si `ALTERNANT` est demandé** (D-068) et interdit sinon.
-        `ALTERNANT` et `ADMINISTRATEUR` ne se cumulent avec aucun autre rôle (D-052).
+        `ALTERNANT` et `ADMINISTRATEUR` ne se cumulent avec aucun autre rôle (D-052). `entityCode` est
+        facultatif ; une entité inconnue ou inactive est refusée (422).
       requestBody:
         required: true
         content:
@@ -620,6 +645,7 @@ paths:
               roles: [ALTERNANT]
               programCode: M2I
               cohort: 2025-2027
+              entityCode: DIGITAL
       responses:
         '201':
           description: Compte créé à l'état `INVITE`.
@@ -655,7 +681,8 @@ paths:
       summary: Modifier les rôles ou désactiver un compte (BSF-22)
       description: |
         Réservé à `ADMINISTRATEUR`. **Il n'existe aucune suppression de compte** : la désactivation conserve
-        l'UUID, et donc les références des autres produits. Mêmes règles de rôles qu'à la création (422).
+        l'UUID, et donc les références des autres produits. Mêmes règles de rôles et d'entité qu'à la création
+        (422). `entityCode: null` retire l'entité.
       parameters:
         - $ref: '#/components/parameters/userId'
       requestBody:
@@ -666,6 +693,7 @@ paths:
             examples:
               desactiver: { value: { status: DESACTIVE } }
               changerRoles: { value: { roles: [PORTEUR, TUTEUR] } }
+              changerEntite: { value: { entityCode: RISQUES } }
       responses:
         '200':
           description: Compte modifié.
@@ -775,6 +803,19 @@ components:
       type: string
       description: Code de la formation (D-068).
       enum: [M2I, MAALSI]
+    EntityCode:
+      type: string
+      description: Code d'une entité (D-100). Liste dans `GET /api/v1/entities`, elle peut évoluer.
+      maxLength: 30
+      pattern: '^[A-Z][A-Z0-9_]*$'
+    Entity:
+      type: object
+      description: Entité de l'entreprise, service ou direction (D-100).
+      required: [code, label, active]
+      properties:
+        code: { $ref: '#/components/schemas/EntityCode' }
+        label: { type: string, maxLength: 100 }
+        active: { type: boolean, description: '`false` : à ne plus proposer dans un formulaire.' }
     AccountStatus:
       type: string
       description: État du compte. Seul `ACTIF` peut se connecter.
@@ -829,6 +870,11 @@ components:
             cohort:
               type: [string, 'null']
               description: Promotion (D-024 règle 6), texte libre — renseignée pour un alternant, `null` sinon.
+            entityCode:
+              description: Entité du compte, `null` si elle n'est pas renseignée (D-100).
+              oneOf:
+                - $ref: '#/components/schemas/EntityCode'
+                - type: 'null'
     UserProfilePage:
       allOf:
         - $ref: '#/components/schemas/PageMeta'
@@ -894,6 +940,11 @@ components:
             - $ref: '#/components/schemas/ProgramCode'
             - type: 'null'
         cohort: { type: [string, 'null'] }
+        entityCode:
+          description: Entité du compte, `null` si elle n'est pas renseignée (D-100).
+          oneOf:
+            - $ref: '#/components/schemas/EntityCode'
+            - type: 'null'
         createdAt: { type: string, format: date-time }
         deactivatedAt: { type: [string, 'null'], format: date-time }
     AdminUserPage:
@@ -920,6 +971,7 @@ components:
           items: { $ref: '#/components/schemas/RoleCode' }
         programCode: { $ref: '#/components/schemas/ProgramCode' }
         cohort: { type: string, maxLength: 20 }
+        entityCode: { $ref: '#/components/schemas/EntityCode' }
     AdminUserUpdate:
       type: object
       additionalProperties: false
@@ -934,6 +986,11 @@ components:
         status: { type: string, const: DESACTIVE }
         programCode: { $ref: '#/components/schemas/ProgramCode' }
         cohort: { type: string, maxLength: 20 }
+        entityCode:
+          description: Nouvelle entité du compte, `null` pour la retirer (D-100).
+          oneOf:
+            - $ref: '#/components/schemas/EntityCode'
+            - type: 'null'
     PageMeta:
       type: object
       required: [page, size, totalElements, totalPages]
@@ -1045,6 +1102,14 @@ components:
         active: true
         programCode: M2I
         cohort: 2025-2027
+        entityCode: DIGITAL
+    entites:
+      value:
+        - { code: DIGITAL, label: Direction du digital, active: true }
+        - { code: RELATION_CLIENT, label: Direction de la relation client, active: true }
+        - { code: DONNEES, label: Direction des données, active: true }
+        - { code: RESSOURCES_HUMAINES, label: Direction des ressources humaines, active: true }
+        - { code: RISQUES, label: Direction des risques, active: true }
     pageAlternantsM2I:
       value:
         content:
@@ -1055,6 +1120,7 @@ components:
             active: true
             programCode: M2I
             cohort: 2025-2027
+            entityCode: DIGITAL
           - id: 7c3a8d9b-1e0f-4a2b-9c4d-4e5f6a7b8c9d
             lastName: Nguyen
             firstName: Hugo
@@ -1062,6 +1128,7 @@ components:
             active: true
             programCode: M2I
             cohort: 2025-2027
+            entityCode: null
         page: 0
         size: 20
         totalElements: 2
@@ -1124,6 +1191,7 @@ components:
         roles: [ALTERNANT]
         programCode: M2I
         cohort: 2025-2027
+        entityCode: DIGITAL
         createdAt: '2026-12-15T09:00:00Z'
         deactivatedAt: null
     adminBrunoDesactive:
@@ -1136,6 +1204,7 @@ components:
         roles: [ALTERNANT]
         programCode: MAALSI
         cohort: 2025-2027
+        entityCode: RISQUES
         createdAt: '2026-09-01T08:00:00Z'
         deactivatedAt: '2026-12-15T09:00:00Z'
     pageAdmin:
@@ -1149,6 +1218,7 @@ components:
             roles: [RESPONSABLE_PEDAGOGIQUE, PORTEUR]
             programCode: null
             cohort: null
+            entityCode: RESSOURCES_HUMAINES
             createdAt: '2026-09-01T08:00:00Z'
             deactivatedAt: null
           - id: 2d8b3e4c-6f5a-4b7c-8d9e-9f0a1b2c3d4e
@@ -1159,6 +1229,7 @@ components:
             roles: [TUTEUR]
             programCode: null
             cohort: null
+            entityCode: DIGITAL
             createdAt: '2026-09-01T08:00:00Z'
             deactivatedAt: null
         page: 0
