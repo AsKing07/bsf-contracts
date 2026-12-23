@@ -2,7 +2,7 @@
 
 Dépôt commun des **contrats d'API** (fichiers OpenAPI) des produits du programme B-School Factory. Il sert à se coordonner entre les quatre groupes : quand un groupe change un champ, il ouvre une pull request et les autres la voient.
 
-> **État :** `auth/openapi.yaml` publié (BSF-11) ; `portail/openapi.yaml` en v0.1, en relecture (BSF-64). Les autres dossiers sont vides.
+> **État :** `auth/openapi.yaml` publié (BSF-11) ; `portail/openapi.yaml` publié en v0.2 (BSF-64). Les autres dossiers sont vides.
 
 **Pas de code. Pas de CI. Aucun secret** : ce dépôt est le plus largement lisible, rien de sensible n'y entre.
 

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Portail B-School Factory — lectures ouvertes au Passeport
-  version: 0.1.0
+  version: 0.2.0
   summary: Projets d'un alternant, équipe, compétences ciblées et livrables validés, en lecture seule.
   contact:
     name: Squad Portail B-School Factory
@@ -11,8 +11,8 @@ info:
     identifier: MIT
   description: |
     Contrat de l'API du **Portail**, limité aux lectures dont le Passeport a besoin (ticket **BSF-64**).
-    **v0.1, brouillon soumis à relecture** : il ne fait foi qu'après fusion de la pull request, relue par
-    le Passeport. **Les routes ne sont pas encore codées** : développez contre le serveur bouchon.
+    **v0.2** : v0.1 relue et approuvée par le Passeport le 23/12/2026, plus les dates du projet
+    (`startDate`, `endDate`). **Les routes ne sont pas encore codées** : développez contre le serveur bouchon.
 
     Toutes les données de ce fichier sont **fictives** (domaine `exemple.test`, UUID fixes). Aucun secret.
     Les personnes sont celles du contrat `auth/openapi.yaml`, avec les mêmes UUID.
@@ -54,6 +54,9 @@ info:
     - **Pas de champ `description` sur un projet** (D-091) : le Portail expose deux textes distincts,
       `problem` (le besoin décrit dans le sujet) et `objectives` (ce que le projet s'engage à produire).
       Le Passeport choisit ce qu'il affiche.
+    - **Période d'un projet** (D-099) : `startDate` et `endDate` sont les dates **réelles**, lues dans l'historique
+      des statuts, pas des dates prévues. Elles sont **absentes** tant que l'étape n'est pas atteinte : prévoyez
+      « pas encore commencé » et « en cours ».
     - **Compétence** : identifiée par son **code** dans le Référentiel (D-084). Le libellé se lit chez lui.
       Ni niveau ni type de preuve (D-075) : une compétence associée à un projet est **ciblée**.
     - **Livrable** : présenté à plat, à partir de sa **dernière version**. Une version validée est
@@ -62,7 +65,9 @@ info:
       **à la date de dépôt** de la version : arrivé après ou parti avant, on n'est pas contributeur.
     - **Personnes** : seul leur UUID est exposé (`sub` du jeton, `id` dans `bsf-auth`). Leur nom se lit par
       `GET /api/v1/users/{id}` de `bsf-auth`, avec les droits de ce contrat-là : un alternant n'y lit
-      **pas** le profil de ses coéquipiers. Point ouvert, voir §5.
+      **pas** le profil de ses coéquipiers. Le Passeport n'en a pas besoin (relecture du 23/12/2026).
+    - **Appel depuis votre back-end** (réponse du Passeport, 23/12/2026) : transmettez le jeton d'accès de
+      l'utilisateur connecté. Aucune origine de navigateur n'est autorisée (pas de CORS).
     - **Textes et liens** saisis par des utilisateurs : texte brut, à échapper à l'affichage. Le Portail ne
       vérifie pas qu'un lien de livrable est accessible.
 
@@ -78,12 +83,8 @@ info:
 
     ## 5. Points ouverts
 
-    - **Noms des coéquipiers** : faut-il ajouter nom et prénom à l'équipe et aux contributeurs ? L'ajout
-      serait compatible.
     - **Champ `confidential`** d'un projet : réservé, **pas encore renvoyé**. Son absence vaut `false` (D-069).
     - **Adresse de l'API** : port local et hébergement à fixer (ADR-006). Seule l'adresse du bouchon est donnée.
-    - **Appel depuis le navigateur** : si le Passeport appelle cette API depuis son front, son origine
-      (`http://localhost:4201` en développement, D-076) devra être autorisée côté Portail (CORS).
 
 servers:
   - url: http://localhost:4011
@@ -373,6 +374,18 @@ components:
         objectives: { type: string, maxLength: 4000, description: Les objectifs fixés au cadrage du projet. }
         programCode: { $ref: '#/components/schemas/ProgramCode' }
         status: { $ref: '#/components/schemas/ProjectStatus' }
+        startDate:
+          type: string
+          format: date
+          description: |
+            Jour où le projet est passé `EN_COURS` (heure de Paris). Facultatif : **absent** tant que le projet
+            est `CADRE` ou `EQUIPE_AFFECTEE`.
+        endDate:
+          type: string
+          format: date
+          description: |
+            Jour où le projet est passé `TERMINE` ou `ABANDONNE` (heure de Paris). Facultatif : **absent** tant
+            que le projet n'est pas clos. La capitalisation, plus tardive, ne le change pas.
         confidential:
           type: boolean
           default: false
@@ -472,12 +485,15 @@ components:
             objectives: Livrer une application web qui affiche les salles libres et permet d'en réserver une.
             programCode: M2I
             status: EN_COURS
+            startDate: '2026-11-03'
           - id: 8f2b6c1d-3a4e-4d5f-9b7a-1c2d3e4f5a6b
             title: Suivi des prêts de matériel
             problem: Les prêts de matériel sont notés sur papier ; des retours sont oubliés.
             objectives: Livrer une API et une base de données qui enregistrent les prêts et signalent les retards.
             programCode: M2I
             status: TERMINE
+            startDate: '2026-09-08'
+            endDate: '2026-11-20'
         page: 0
         size: 20
         totalElements: 2
@@ -494,6 +510,8 @@ components:
         objectives: Livrer une API et une base de données qui enregistrent les prêts et signalent les retards.
         programCode: M2I
         status: TERMINE
+        startDate: '2026-09-08'
+        endDate: '2026-11-20'
     projetEnCours:
       summary: Projet en cours, a4d7e9f0-…
       value:
@@ -503,6 +521,7 @@ components:
         objectives: Livrer une application web qui affiche les salles libres et permet d'en réserver une.
         programCode: M2I
         status: EN_COURS
+        startDate: '2026-11-03'
     equipeProjetTermine:
       summary: Hugo est parti le 30/10 ; Alice est sortie à la clôture du projet, le 20/11
       value:
