@@ -2,7 +2,7 @@
 
 Fichier : [`openapi.yaml`](openapi.yaml) — OpenAPI 3.1. Ticket : [BSF-64](https://bschool.atlassian.net/browse/BSF-64).
 
-> **v0.1, brouillon en relecture.** Il ne fait foi qu'après fusion de la pull request, relue par le Passeport. Les routes ne sont pas encore codées.
+> **v0.2.** La v0.1 a été approuvée par le Passeport le 23/12/2026 ; la v0.2 ajoute deux champs facultatifs au projet, `startDate` et `endDate`. Les routes ne sont pas encore codées.
 
 ## Ce que contient le contrat
 
