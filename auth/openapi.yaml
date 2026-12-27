@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: bsf-auth — identité, rôles et annuaire du programme B-School Factory
-  version: 1.2.0-draft
+  version: 1.3.0-draft
   summary: Fournisseur OpenID Connect commun au Portail, au Passeport et au Référentiel.
   contact:
     name: Squad Portail B-School Factory
@@ -45,7 +45,7 @@ info:
     | `roles` | tableau de codes **sans préfixe** `ROLE_` (voir §3) | ✓ | ✓ |
     | `given_name`, `family_name` | prénom et nom, avec la portée `profile` — pour l'affichage | — | ✓ |
     | `aud` | `client_id` du produit qui a demandé le jeton — **présent, non vérifié** (D-042) | ✓ | ✓ |
-    | `iat`, `exp` | standards (secondes depuis l'époque) ; durée de vie : ADR-003 (BSF-54) | ✓ | ✓ |
+    | `iat`, `exp` | standards (secondes depuis l'époque) ; durée de vie : **30 minutes** (D-106, voir ci-dessous) | ✓ | ✓ |
 
     **Jeton d'accès décodé** (exemple `jetonAcces` ci-dessous, signé avec la clé d'exemple du JWKS) :
 
@@ -70,6 +70,18 @@ info:
     > ⚠️ La clé du JWKS d'exemple et les jetons d'exemple servent **uniquement** à tester une
     > vérification contre le serveur bouchon. `bsf-auth` n'utilise jamais cette clé ; sa clé privée a été
     > détruite à la génération des exemples. L'exemple `jetonExpire` doit être **refusé**.
+
+    **Durées** (D-106) : le jeton dure **30 minutes**, la session commune **8 heures** sans activité. Aucun
+    jeton de renouvellement n'est émis. À l'expiration, renvoyez l'utilisateur vers `/oauth2/authorize` par une
+    **navigation** : tant que la session est ouverte, il revient avec un nouveau jeton sans rien saisir.
+    Faites-le avant une longue saisie, jamais au milieu.
+
+    **Un jeton ne s'annule pas** : un compte désactivé garde l'accès à votre produit jusqu'à 30 minutes.
+
+    **Clé publique** : elle ne change pas, sauf en cas de fuite. Si un jeton porte un `kid` inconnu, relisez le
+    JWKS. Si nous vous prévenons d'une fuite, oubliez l'ancienne clé aussitôt (redémarrer votre API suffit).
+
+    **Se déconnecter** : voir `/connect/logout`. La session se ferme pour les **deux** produits.
 
     La formation de l'alternant **n'est pas dans le jeton** : lisez-la dans le profil (`GET /api/v1/users/{id}`).
 
@@ -109,7 +121,6 @@ info:
     Le contrat de l'API **du Portail** (projets, équipes, compétences ciblées, livrables — et le champ
     `confidential` d'un projet, facultatif à venir, dont l'absence vaut `false`, D-069) est publié séparément
     dans `portail/` (BSF-64). Le rattachement tuteur–alternant par l'administrateur relève de BSF-62.
-    La persistance de la clé de signature et la durée de vie des jetons relèvent d'ADR-003 (BSF-54).
 
 servers:
   - url: http://localhost:9000
@@ -261,6 +272,48 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/OAuthError' }
               example: { error: invalid_grant }
+
+  /connect/logout:
+    get:
+      tags: [OIDC]
+      operationId: logout
+      summary: Déconnexion, pour tous les produits (D-106)
+      description: |
+        L'`end_session_endpoint` d'OpenID Connect. Effacez d'abord vos jetons, puis envoyez l'utilisateur ici par une
+        **navigation**, jamais par un appel AJAX : la session est dans un cookie de `bsf-auth`.
+
+        La session commune se ferme : le Portail **et** le Passeport redemanderont le mot de passe. Un jeton déjà
+        émis reste valable jusqu'à son expiration.
+
+        L'adresse de retour est **déclarée côté serveur**, comparée au caractère près (barre finale comprise). En
+        développement : `http://localhost:4200/` pour le Portail, `http://localhost:4201/` pour le Passeport.
+        Transmettez la vôtre à la squad Portail si elle diffère.
+      security: []
+      parameters:
+        - name: id_token_hint
+          in: query
+          required: true
+          description: L'`id_token` de l'utilisateur, même expiré depuis peu.
+          schema: { type: string }
+        - name: post_logout_redirect_uri
+          in: query
+          required: true
+          schema: { type: string, format: uri }
+          example: http://localhost:4201/
+        - name: state
+          in: query
+          required: false
+          description: Rendu tel quel dans l'adresse de retour.
+          schema: { type: string }
+      responses:
+        '302':
+          description: Session fermée ; retour à l'adresse déclarée.
+          headers:
+            Location:
+              schema: { type: string, format: uri }
+              example: http://localhost:4201/
+        '400':
+          description: "`id_token` inconnu, ou adresse de retour non déclarée : la session reste ouverte."
 
   /api/v1/users:
     get:
@@ -517,7 +570,7 @@ paths:
       description: |
         L'ancien mot de passe est exigé. Les jetons émis **avant** le changement sont ensuite refusés
         par l'API de `bsf-auth`. Un autre produit, qui vérifie les jetons hors ligne (JWKS), ne voit pas ce
-        changement : il les accepte jusqu'à leur expiration (durée de vie : ADR-003).
+        changement : il les accepte jusqu'à leur expiration (30 minutes au plus).
         Erreurs 400 : `MOT_DE_PASSE_INCORRECT` (ancien faux), `MOT_DE_PASSE_NON_CONFORME` (politique non
         respectée, ou nouveau identique à l'ancien), `REQUETE_INVALIDE` (corps illisible).
       requestBody:
@@ -1025,6 +1078,7 @@ components:
         authorization_endpoint: { type: string, format: uri }
         token_endpoint: { type: string, format: uri }
         jwks_uri: { type: string, format: uri }
+        end_session_endpoint: { type: string, format: uri }
         response_types_supported: { type: array, items: { type: string } }
         grant_types_supported: { type: array, items: { type: string } }
         code_challenge_methods_supported: { type: array, items: { type: string } }
@@ -1057,10 +1111,8 @@ components:
         expires_in:
           type: integer
           description: |
-            Durée de vie du jeton d'accès, en secondes. **Aujourd'hui 300 (5 minutes)** : valeur par défaut
-            du framework, mesurée sur `bsf-auth` le 17/12/2026, à fixer dans ADR-003. L'`id_token` vit
-            1 800 s ; aucun jeton de renouvellement n'est émis. À l'expiration, relancer `/oauth2/authorize` :
-            tant que la session de `bsf-auth` est ouverte, aucun mot de passe n'est redemandé.
+            Durée de vie du jeton d'accès, en secondes : **1800**, soit 30 minutes (D-106). La réponse peut
+            indiquer une seconde de moins. L'`id_token` a la même durée.
         scope: { type: string }
 
   examples:
@@ -1070,6 +1122,7 @@ components:
         authorization_endpoint: http://localhost:9000/oauth2/authorize
         token_endpoint: http://localhost:9000/oauth2/token
         jwks_uri: http://localhost:9000/.well-known/jwks.json
+        end_session_endpoint: http://localhost:9000/connect/logout
         response_types_supported: [code]
         grant_types_supported: [authorization_code]
         code_challenge_methods_supported: [S256]
@@ -1091,7 +1144,7 @@ components:
         access_token: eyJhbGciOiJSUzI1NiIsImtpZCI6ImV4ZW1wbGUtMjAyNi0xMiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJodHRwOi8vbG9jYWxob3N0OjkwMDAiLCJzdWIiOiIwYjZmMWMyYS00ZDNlLTRmNWEtOGI2Yy03ZDhlOWYwYTFiMmMiLCJlbWFpbCI6ImFsaWNlLm1hcnRpbkBleGVtcGxlLnRlc3QiLCJyb2xlcyI6WyJBTFRFUk5BTlQiXSwiYXVkIjoicGFzc2Vwb3J0LWRldiIsInNjb3BlIjoib3BlbmlkIHByb2ZpbGUgZW1haWwiLCJpYXQiOjE3OTczMjUyMDAsIm5iZiI6MTc5NzMyNTIwMCwiZXhwIjoxODE0Mzk5OTk5LCJqdGkiOiI1YzFkOWUwYS0zYjJmLTRhNmMtOWQ4ZS03ZjZhNWI0YzNkMmUifQ.fLRNJJ98xYPOaLwKlPREl13kOoJ994i_MZcXfqrEPgkHjqgMM3Jd3t_DLp9mJSL87yfyb6UnhipLHm3CZO5Mx6iLhAMXKuZ144FIEOha10EgnEvMJf935tZFOxH11YnymOt3bVkpShcnsqESYk8-TXLg5YbIJbcuhcU6obpbg2trUSPXNeLUjcERMCVusoZ8V8hvDwr3CJD2o2nzcziXU5O0FSKkjoAQGf_x7aMOl1KpyTwHjBCrq7CQezMaE4CPkmsIdyVsvAtL-ZIwdLFdtq0uhk1fC_7zBLBMwYzS7liDkKeRBSqBsKYXUf1skMDm47eCuVoZEMqKT7WqWJFnrg
         id_token: eyJhbGciOiJSUzI1NiIsImtpZCI6ImV4ZW1wbGUtMjAyNi0xMiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJodHRwOi8vbG9jYWxob3N0OjkwMDAiLCJzdWIiOiIwYjZmMWMyYS00ZDNlLTRmNWEtOGI2Yy03ZDhlOWYwYTFiMmMiLCJlbWFpbCI6ImFsaWNlLm1hcnRpbkBleGVtcGxlLnRlc3QiLCJyb2xlcyI6WyJBTFRFUk5BTlQiXSwiYXVkIjoicGFzc2Vwb3J0LWRldiIsImlhdCI6MTc5NzMyNTIwMCwiZXhwIjoxODE0Mzk5OTk5LCJhdXRoX3RpbWUiOjE3OTczMjUyMDAsInNpZCI6ImV4ZW1wbGUtc2Vzc2lvbiJ9.UVkzYDt_JeItW1lJ9jEaa6u9ZuSQb0k4znLZYg5AlxfBLo2KgdNcB1FbfWbpb1Z0khjOB23Csl3W5nPzXcaDH6P8Y0ccmEbpiQ4aZJqspYWWK7xbkYtMJZW3VUam95LhxwICMHDmcQD4WRY4TzneUfHkUpZJgIej8_4C-YS1IvAolHT4QaYUSrBlNL0NMxeQr6BKJXNqWvMw97MdVtqvtfL2cOqqxJcnd9PzzSe4bXAAPK9ZgtNwqZoBMfwaeljDbU6latHSQ5LS740dRuyTBOQTqjZF3erh80D3pr0HQn3vy6IjgdCXgt9Pc3Jbqeuc4-h8NL25B0IZR09kRTcj0w
         token_type: Bearer
-        expires_in: 300
+        expires_in: 1800
         scope: openid profile email
     profilAlice:
       value:
